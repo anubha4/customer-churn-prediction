@@ -1,0 +1,5 @@
+Model,Accuracy,Precision,Recall,F1,ROC-AUC
+LogReg (baseline),0.807,0.658,0.567,0.609,0.842
+LogReg (balanced),0.739,0.505,0.781,0.613,0.841
+RandomForest (baseline),0.79,0.634,0.495,0.556,0.826
+RandomForest (balanced),0.776,0.568,0.655,0.609,0.828
