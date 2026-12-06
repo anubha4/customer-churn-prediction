@@ -30,8 +30,8 @@ Open the live app, then:
 8. **Calibration and business view:** checked that predicted probabilities are trustworthy and analysed an illustrative profit curve.
 
 ## App Screenshots
-![High-risk customer](screenshots/risky_customer.png)
-![Low-risk customer](screenshots/loyal_customer.png)
+![High-risk customer](screenshots/risky_customer)
+![Low-risk customer](screenshots/loyal_customer)
 
 ## Results
 
