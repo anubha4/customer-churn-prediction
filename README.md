@@ -29,6 +29,10 @@ Open the live app, then:
 7. **Threshold selection:** chosen from out-of-fold predictions on the training portion, not from the test set.
 8. **Calibration and business view:** checked that predicted probabilities are trustworthy and analysed an illustrative profit curve.
 
+## App Screenshots
+![High-risk customer](screenshots/risky_customer.png)
+![Low-risk customer](screenshots/loyal_customer.png)
+
 ## Results
 
 ### Feature engineering (5-fold CV, Logistic Regression)
