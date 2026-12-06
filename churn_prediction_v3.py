@@ -39,6 +39,7 @@ from churn_features import BASE_NUMERIC, make_pipeline
 
 warnings.filterwarnings("ignore")
 RANDOM_STATE = 42
+LIVE_DEMO_URL = "https://customer-churn-prediction-anubha.streamlit.app/"  # shown at the top of the README
 
 # Illustrative business assumptions for the profit analysis (change them to explore)
 OFFER_SUCCESS_RATE = 0.30   # share of targeted churners a retention offer actually saves
@@ -280,7 +281,7 @@ def main():
         n_rows=n_rows, n_cols=n_cols, churn_rate=churn_rate, fe_df=fe_df, use_fe=use_fe,
         fe_auc=fe_auc, cv_df=cv_df, cv_means=cv_means, tune_df=tune_df, thr_out=thr_out,
         test_df=test_df, best_t=best_t, fm=final_metrics, top=top, lr_params=lr_grid.best_params_,
-        rf_tuned_auc=rf_grid.best_score_, brier_tuned=brier_tuned, brier_bal=brier_bal, profit_t=profit_t,
+        rf_tuned_auc=rf_grid.best_score_, n_test=len(y_test), brier_tuned=brier_tuned, brier_bal=brier_bal, profit_t=profit_t,
         profit_at_f1=profit_at_f1, profit_best=profit_best, profit_all=profit_all))
     print("\nDone. Saved: churn_pipeline.pkl, requirements.txt, README.md, result CSVs and charts "
           "(roc_curves, confusion_matrix_final, calibration, profit_curve, permutation_importance).")
@@ -318,20 +319,38 @@ def write_readme(r):
         shots_md = "## App Screenshots\n" + "\n".join(
             f"![{os.path.basename(s)}]({s.replace(os.sep, '/')})" for s in shots) + "\n\n"
     fm, bt = r["fm"], r["best_t"]
+    live_line = f"**Live demo:** {LIVE_DEMO_URL}\n\n" if LIVE_DEMO_URL else ""
+    try_md = (
+        "## Try the Demo\n"
+        "Open the live app, then:\n"
+        "1. Enter a short-tenure, month-to-month, fiber-optic customer and compare with a long-tenure, two-year-contract customer.\n"
+        "2. Open **Why this prediction?** to see which factors push the risk up or down.\n"
+        "3. Move the **decision threshold** slider to see how the risk label changes.\n"
+        "4. Use the **Business impact** section to test different offer costs and success rates.\n\n"
+    ) if LIVE_DEMO_URL else ""
+    uplift_line = ""
+    if r["profit_all"] > 0 and r["profit_at_f1"] > r["profit_all"]:
+        uplift_line = (f"Under these assumptions, using the model at the F1 threshold gains about "
+                       f"{r['profit_at_f1'] / r['profit_all'] - 1:.0%} more than offering to everyone.\n\n")
+    rf_line = ""
+    if r["rf_tuned_auc"] > cm["LogReg"]["ROC-AUC"]:
+        rf_line = (f"- After tuning, Random Forest reaches a cross-validated ROC-AUC of {r['rf_tuned_auc']:.3f}, "
+                   f"slightly above Logistic Regression ({cm['LogReg']['ROC-AUC']:.3f}); the gap is within "
+                   "fold-to-fold variation, so the simpler, better-calibrated Logistic Regression was kept.\n")
 
     readme = f"""# Customer Churn Prediction
 
 An end-to-end machine learning project that predicts which telecom customers are likely to leave (churn), with a Streamlit web app that explains each prediction.
 
-## Problem Statement
+{live_line}## Problem Statement
 Keeping an existing customer is cheaper than acquiring a new one. This project estimates each customer's churn probability so a company can target retention offers.
 
 ## Dataset
 - IBM Telco Customer Churn (public): https://www.kaggle.com/datasets/blastchar/telco-customer-churn
-- {r['n_rows']:,} customers, {r['n_cols']} columns (tenure, contract, internet service, charges, payment method, etc.)
-- Target: `Churn` (Yes/No). Class imbalance: only {r['churn_rate']:.0%} of customers churn.
+- {r['n_rows']:,} customers, {r['n_cols'] + 1} columns ({r['n_cols']} after dropping `customerID`): tenure, contract, internet service, charges, payment method, etc.
+- Target: `Churn` (Yes/No). Class imbalance: only {r['churn_rate']:.1%} of customers churn.
 
-{shots_md}## Approach
+{try_md}{shots_md}## Approach
 1. **Cleaning:** dropped `customerID`; `TotalCharges` blanks converted to NaN and imputed with the median inside the pipeline.
 2. **Pipeline:** `ColumnTransformer` (median imputation + standard scaling for numeric features, one-hot encoding for categorical features) followed by the model, so preprocessing is fit on training data only (no data leakage).
 3. **Hold-out test set:** 20% of the data is held out and used once, at the very end.
@@ -359,7 +378,7 @@ Keeping an existing customer is cheaper than acquiring a new one. This project e
 
 Chosen threshold: **{bt:.2f}** (maximizes F1).
 
-### Final evaluation on the untouched test set
+### Final evaluation on the untouched test set ({r['n_test']:,} customers)
 {md_table(r['test_df'])}
 
 ![ROC curves](roc_curves.png)
@@ -377,14 +396,14 @@ Assumptions (not real company data): a retention offer costs {OFFER_COST} curren
 | Model, F1 threshold ({bt:.2f}) | {r['profit_at_f1']:,.0f} |
 | Model, profit-maximizing threshold ({r['profit_t']:.2f}) | {r['profit_best']:,.0f} |
 
-![Profit curve](profit_curve.png)
+{uplift_line}![Profit curve](profit_curve.png)
 
 ## Key Takeaways
-- Only {r['churn_rate']:.0%} of customers churn, so accuracy alone is misleading; precision, recall, F1 and ROC-AUC are reported too.
+- Only {r['churn_rate']:.1%} of customers churn, so accuracy alone is misleading; precision, recall, F1 and ROC-AUC are reported too.
 - {fe_text}
 - Class weighting changed cross-validated recall from {base['Recall']:.2f} to {bal['Recall']:.2f} and precision from {base['Precision']:.2f} to {bal['Precision']:.2f} at the default 0.5 threshold, while ROC-AUC moved from {base['ROC-AUC']:.3f} to {bal['ROC-AUC']:.3f}. It shifts the precision/recall trade-off rather than improving the model's ranking ability. It also distorts probabilities (see the calibration chart), so the deployed model uses no class weights and a tuned threshold instead.
 - All four models land within {spread:.3f} ROC-AUC of each other, so a simple, interpretable model is a sensible choice here.
-- **Deployed model:** tuned Logistic Regression ({clean(r['lr_params'])}) with threshold {bt:.2f}. {deploy}
+{rf_line}- **Deployed model:** tuned Logistic Regression ({clean(r['lr_params'])}) with threshold {bt:.2f}. {deploy}
 - On the test set at threshold {bt:.2f}: recall {fm['Recall']:.2f}, precision {fm['Precision']:.2f}, F1 {fm['F1']:.2f}, ROC-AUC {fm['ROC-AUC']:.3f}.
 - Most influential features (permutation importance): {top_feats}.
 - The best threshold depends on business costs: under the assumptions above the profit-maximizing threshold is {r['profit_t']:.2f}, versus {bt:.2f} for F1. The app has a slider for this.
@@ -414,13 +433,13 @@ pytest                            # runs the tests (pip install pytest first)
 ## Limitations
 - The IBM Telco dataset is a fictional sample dataset, so results will not transfer directly to a real company.
 - The business analysis uses illustrative assumptions, not real costs or revenues.
+- Monthly charges, total charges, tenure and the add-on service columns are strongly related, so individual coefficients (for example MonthlyCharges) should not be read in isolation, and the app can be given combinations that rarely occur in real data (such as fiber optic with a very low bill).
 - `TotalCharges` is estimated as tenure x monthly charges in the app.
 - No time-based validation (the data has no dates); a real deployment would validate on later months.
 
 ## Future Improvements
 - SHAP values for richer per-customer explanations
 - Real retention-offer costs and customer lifetime value
-- Deploy the app on Streamlit Community Cloud
 
 ## Author
 Anubha Mittal | [GitHub](https://github.com/anubha4) | [LinkedIn](https://linkedin.com/in/anubha-mittal04)

@@ -2,13 +2,22 @@
 
 An end-to-end machine learning project that predicts which telecom customers are likely to leave (churn), with a Streamlit web app that explains each prediction.
 
+**Live demo:** https://customer-churn-prediction-anubha.streamlit.app/
+
 ## Problem Statement
 Keeping an existing customer is cheaper than acquiring a new one. This project estimates each customer's churn probability so a company can target retention offers.
 
 ## Dataset
 - IBM Telco Customer Churn (public): https://www.kaggle.com/datasets/blastchar/telco-customer-churn
-- 7,043 customers, 20 columns (tenure, contract, internet service, charges, payment method, etc.)
-- Target: `Churn` (Yes/No). Class imbalance: only 27% of customers churn.
+- 7,043 customers, 21 columns (20 after dropping `customerID`): tenure, contract, internet service, charges, payment method, etc.
+- Target: `Churn` (Yes/No). Class imbalance: only 26.5% of customers churn.
+
+## Try the Demo
+Open the live app, then:
+1. Enter a short-tenure, month-to-month, fiber-optic customer and compare with a long-tenure, two-year-contract customer.
+2. Open **Why this prediction?** to see which factors push the risk up or down.
+3. Move the **decision threshold** slider to see how the risk label changes.
+4. Use the **Business impact** section to test different offer costs and success rates.
 
 ## Approach
 1. **Cleaning:** dropped `customerID`; `TotalCharges` blanks converted to NaN and imputed with the median inside the pipeline.
@@ -62,7 +71,7 @@ Engineered features (number of add-on services, auto-pay, family size, tenure gr
 
 Chosen threshold: **0.35** (maximizes F1).
 
-### Final evaluation on the untouched test set
+### Final evaluation on the untouched test set (1,409 customers)
 | Model | Threshold | Accuracy | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|---|---|
 | LogReg (tuned) | 0.5 | 0.806 | 0.657 | 0.559 | 0.604 | 0.841 |
@@ -86,13 +95,16 @@ Assumptions (not real company data): a retention offer costs 50 currency units, 
 | Model, F1 threshold (0.35) | 37,480 |
 | Model, profit-maximizing threshold (0.26) | 39,266 |
 
+Under these assumptions, using the model at the F1 threshold gains about 74% more than offering to everyone.
+
 ![Profit curve](profit_curve.png)
 
 ## Key Takeaways
-- Only 27% of customers churn, so accuracy alone is misleading; precision, recall, F1 and ROC-AUC are reported too.
+- Only 26.5% of customers churn, so accuracy alone is misleading; precision, recall, F1 and ROC-AUC are reported too.
 - Engineered features (number of add-on services, auto-pay, family size, tenure group) did not meaningfully help (ROC-AUC 0.8461 vs 0.8464), so the original features were kept.
-- Class weighting changed cross-validated recall from 0.54 to 0.80 and precision from 0.65 to 0.52 at the default 0.5 threshold, while ROC-AUC moved from 0.846 to 0.846. It shifts the precision/recall trade-off rather than improving the model's ranking ability. It also distorts probabilities (see the calibration chart), so the deployed model uses no class weights and a tuned threshold instead.
+- Class weighting changed cross-validated recall from 0.54 to 0.80 and precision from 0.65 to 0.52 at the default 0.5 threshold, while ROC-AUC stayed at 0.846. It shifts the precision/recall trade-off rather than improving the model's ranking ability. It also distorts probabilities (see the calibration chart), so the deployed model uses no class weights and a tuned threshold instead.
 - All four models land within 0.025 ROC-AUC of each other, so a simple, interpretable model is a sensible choice here.
+- After tuning, Random Forest reaches a cross-validated ROC-AUC of 0.848, slightly above Logistic Regression (0.846); the gap is within fold-to-fold variation, so the simpler, better-calibrated Logistic Regression was kept.
 - **Deployed model:** tuned Logistic Regression (C=10) with threshold 0.35. Its probabilities are better calibrated than the class-weighted version (Brier score 0.139 vs 0.169, lower is better), so the percentage shown in the app can be read as a real probability; its cross-validated ROC-AUC is on par with the best model; and its coefficients allow per-customer explanations.
 - On the test set at threshold 0.35: recall 0.71, precision 0.55, F1 0.62, ROC-AUC 0.841.
 - Most influential features (permutation importance): tenure, InternetService, MonthlyCharges, Contract, StreamingMovies.
@@ -123,13 +135,13 @@ pytest                            # runs the tests (pip install pytest first)
 ## Limitations
 - The IBM Telco dataset is a fictional sample dataset, so results will not transfer directly to a real company.
 - The business analysis uses illustrative assumptions, not real costs or revenues.
+- Monthly charges, total charges, tenure and the add-on service columns are strongly related, so individual coefficients (for example MonthlyCharges) should not be read in isolation, and the app can be given combinations that rarely occur in real data (such as fiber optic with a very low bill).
 - `TotalCharges` is estimated as tenure x monthly charges in the app.
 - No time-based validation (the data has no dates); a real deployment would validate on later months.
 
 ## Future Improvements
 - SHAP values for richer per-customer explanations
 - Real retention-offer costs and customer lifetime value
-- Deploy the app on Streamlit Community Cloud
 
 ## Author
 Anubha Mittal | [GitHub](https://github.com/anubha4) | [LinkedIn](https://linkedin.com/in/anubha-mittal04)

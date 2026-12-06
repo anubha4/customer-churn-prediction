@@ -93,6 +93,7 @@ with st.sidebar:
     st.header("Customer details")
     tenure = st.slider("Tenure (months)", 0, 72, 12)
     monthly = st.slider("Monthly charges", 18.0, 120.0, 70.0, step=0.5)
+    st.caption("Tip: in real data a higher bill usually means more services (fiber optic, streaming). Choose values that make sense together.")
     contract = st.selectbox("Contract", ["Month-to-month", "One year", "Two year"])
     internet = st.selectbox("Internet service", ["DSL", "Fiber optic", "No"])
     payment = st.selectbox(
