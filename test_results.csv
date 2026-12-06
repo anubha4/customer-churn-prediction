@@ -1,0 +1,6 @@
+Model,Threshold,Accuracy,Precision,Recall,F1,ROC-AUC
+LogReg (tuned),0.5,0.806,0.657,0.559,0.604,0.841
+LogReg (balanced),0.5,0.738,0.504,0.783,0.614,0.841
+"RandomForest (balanced, tuned)",0.5,0.754,0.524,0.797,0.632,0.844
+GradientBoosting (balanced),0.5,0.752,0.523,0.743,0.614,0.833
+LogReg (tuned),0.35,0.766,0.545,0.711,0.617,0.841

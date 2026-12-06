@@ -1,0 +1,3 @@
+Features,CV ROC-AUC,CV log loss
+Original features,0.8461,0.4167
+With engineered features,0.8464,0.4152
